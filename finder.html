@@ -8,6 +8,7 @@
   <link rel="icon" href="favicon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="style.css">
   <script type="module" src="app.js"></script>
+  <script type="module" src="finder.js"></script>
 </head>
 <body>
   <header>
@@ -23,8 +24,9 @@
 
     <section aria-labelledby="suche-titel">
       <h2 id="suche-titel">Suche</h2>
-      <!-- method="get" hängt die Eingaben an die URL, so kann JavaScript sie später auslesen -->
-      <form action="finder.html" method="get">
+      <!-- Ohne JavaScript schickt method="get" die Eingaben als ?zutaten=… an die Seite, mit JavaScript wird das abgefangen.
+           novalidate, weil finder.js selbst prüft und verständlichere Meldungen zeigt als der Browser. -->
+      <form id="suche" action="finder.html" method="get" novalidate>
         <p>
           <label for="zutaten">Zutaten</label>
           <input id="zutaten" name="zutaten" type="text" required minlength="3"
@@ -32,6 +34,7 @@
                  placeholder="z. B. Gin, Lime" autocomplete="off">
           <small id="zutaten-hinweis">Auf Englisch, wie in der Datenbank. Mehrere Zutaten mit Komma trennen.</small>
         </p>
+        <p id="meldung" class="meldung" aria-live="polite"></p>
 
         <fieldset>
           <legend>Alkohol</legend>
@@ -53,14 +56,18 @@
           </select>
         </p>
 
-        <button type="submit">Cocktails suchen</button>
+        <button type="submit">Zutaten hinzufügen</button>
       </form>
+
+      <h3>Deine Zutaten <span id="zutaten-zaehler">0 Zutaten</span></h3>
+      <ul id="zutaten-liste" class="zutaten-liste"></ul>
     </section>
 
     <section aria-labelledby="ergebnis-titel">
       <h2 id="ergebnis-titel">Ergebnisse</h2>
-      <!-- Hier werden später die Treffer ohne Reload eingefügt -->
-      <p>Noch keine Suche. Gib oben deine Zutaten ein.</p>
+      <p id="treffer-zaehler" aria-live="polite">Noch keine Suche. Gib oben deine Zutaten ein.</p>
+      <ul id="treffer-liste" class="treffer-liste"></ul>
+      <p><small>Bis die Datenbank angebunden ist, sucht der Finder in acht Beispiel-Cocktails.</small></p>
     </section>
   </main>
 

@@ -210,6 +210,59 @@ button {
   cursor: pointer;
 }
 
+/* Ausgabe von finder.js */
+.meldung {
+  font-weight: 600;
+  color: var(--akzent);
+}
+
+.meldung:empty { display: none; }
+
+#suche + h3 { margin-top: calc(var(--abstand) * 1.5); }
+
+#zutaten-zaehler {
+  margin-left: .5rem;
+  font-size: var(--schrift-klein);
+  font-weight: 400;
+}
+
+.zutaten-liste,
+.treffer-liste {
+  display: flex;
+  flex-wrap: wrap;
+  gap: calc(var(--abstand) / 2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.zutaten-liste li {
+  display: flex;
+  align-items: center;
+  gap: .25rem;
+  padding: .125rem .25rem .125rem .75rem;
+  border: 1px solid var(--rand);
+  border-radius: var(--radius);
+  background: var(--bg);
+}
+
+.zutaten-liste button {
+  padding: 0 .5rem;
+  color: var(--text);
+  background: transparent;
+}
+
+.treffer-liste { flex-direction: column; }
+
+.treffer-liste li {
+  padding: calc(var(--abstand) / 2) var(--abstand);
+  border-radius: calc(var(--radius) / 2);
+  background: var(--bg);
+}
+
+.treffer-liste h3,
+.treffer-liste p { margin: 0; }
+
 /* Footer als fester Balken unten */
 footer {
   position: fixed;

@@ -27,8 +27,8 @@ createServer((req, res) => {
     const treffer = cocktails.filter((c) => {
       if (alkohol === "alkoholisch" && !c.alkoholisch) return false;
       if (alkohol === "alkoholfrei" && c.alkoholisch) return false;
-      // Teilwort genügt, damit "lime" auch "Lime Juice" findet
-      if (zutat && !c.zutaten.some((z) => z.toLowerCase().includes(zutat))) return false;
+      // Ganzes Wort: "lime" findet "Lime Juice", aber "gin" nicht "Ginger Ale"
+      if (zutat && !c.zutaten.some((z) => ` ${z.toLowerCase()} `.includes(` ${zutat} `))) return false;
       return true;
     });
 

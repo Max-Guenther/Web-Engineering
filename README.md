@@ -10,7 +10,7 @@ Der Cocktail-Finder zeigt dir, welche Cocktails du mit den Zutaten mixen kannst,
 ## Was die App kann
 
 - Cocktails nach Zutaten finden, die man zu Hause hat (auch mehrere gleichzeitig)
-- Filtern nach alkoholisch/alkoholfrei und Kategorie, sortieren nach Name oder Anzahl der Zutaten
+- Filtern nach alkoholisch/alkoholfrei und höchstens x Zutaten, sortieren nach Name oder Anzahl der Zutaten
 - Cocktail des Tages auf der Startseite, für alle Besucher am selben Tag derselbe
 - Läuft auf dem Handy wie am Desktop und hat einen Dark Mode
 
@@ -46,9 +46,19 @@ Online geht die Seite automatisch: Bei jedem Push auf `main` baut eine GitHub Ac
 ## Technik
 
 - **Mehrere HTML-Seiten statt Single-Page:** Start, Finder und Über haben unterschiedliche Aufgaben, und jede Seite bekommt so einen eigenen Titel und eine eigene URL.
-- **Formular ohne JavaScript:** `required`, `minlength` und `pattern` prüft der Browser selbst. `method="get"` legt die Eingaben in die URL, dort kann sie später das JavaScript auslesen.
+- **Formular mit JavaScript:** `finder.js` fängt das Absenden ab, prüft selbst und zeigt die Treffer ohne Reload. Ohne JavaScript bleibt es ein normales `GET`-Formular, und `finder.html?zutaten=gin` (wie in der `SearchAction`) funktioniert auch als Link.
+- **Ein Zustand, eine Zeichenfunktion:** Alles, was der Finder anzeigt, steht in `zustand`. Jede Aktion geht über `setze()`, das speichert und `zeichne()` aufruft. Nur `zeichne()` ändert den DOM.
 - **Suche im Browser statt per API:** `filter.php?i=` liefert mit dem Test-Key nur einen Treffer, also laden wir alle Cocktails und filtern selbst (siehe Datenquelle).
 - **`robots.txt`, `sitemap.xml`, `llms.txt` und JSON-LD:** Damit Suchmaschinen und KI-Crawler wissen, welche Seiten es gibt und worum es geht.
+
+## Sicherheit
+
+1. **Keine Geheimnisse:** Code und `git log --all -p` nach `key`, `secret`, `token`, `VITE_` durchsucht, nichts gefunden. `.env` steht in der `.gitignore`, der Test-Key `1` ist öffentlich.
+2. **Fremde Daten als Text:** Kein `innerHTML` im Projekt (`grep`), nur `textContent`. `<img src=x onerror=alert(1)>` in Feld, URL und `localStorage` getestet: kein Fenster.
+3. **Eingaben prüfen:** Leer, über 100 Zeichen, Sonderzeichen, Zutat unter 3 Buchstaben, über 10 Zutaten und Zahl außerhalb 2–15 geben je eine eigene Meldung.
+4. **HTTPS live:** Live-URL ist `https://`, `http://` wird mit 301 umgeleitet (`curl -I`). Alle externen Links sind `https://`.
+5. **GitHub gehärtet:** 2FA an, Dependabot und Secret Scanning mit Push Protection im Repo aktiviert, `npm audit` meldet 0 Lücken.
+6. **Saubere Fehler:** Kurze Meldungen ohne technische Details, der Mini-Server schickt bei 404 nur einen Satz.
 
 ## KI-Log
 
@@ -61,11 +71,16 @@ Online geht die Seite automatisch: Bei jedem Push auf `main` baut eine GitHub Ac
 | Claude | Blatt 3: Gramatik und Rechtschreibungsprüfung |
 | Claude | Blatt 4: Gramatik und Rechtschreibungsprüfung, Fehler mit Node 18 erklären lassen |
 | Claude | Blatt 5: 404er der Live-Seite erklären lassen, GitHub Action fürs Deployment erklären lassen |
+| Claude | Blatt 6: Eingaben mit kaputten Werten durchtesten lassen, Sicherheits-Check nach der Checkliste |
 
 
 **Ein Fall, in dem KI geholfen hat:** Bevor ich mich auf den Cocktail-Finder festgelegt habe, habe ich die API gründlich testen lassen. Dabei kam heraus, dass `filter.php?i=Gin` mit dem Test-Key immer nur einen einzigen Cocktail liefert. Daraufhin habe ich das Konzept umgestellt: Alle Cocktails werden über `search.php?f=` geladen und im Browser gefiltert. Dadurch geht jetzt sogar die Suche nach mehreren Zutaten.
 
 **Ein Fall, in dem KI falsch lag:** In der ersten Ideenliste stand beim Cocktail-Finder, der Zutaten-Filter liefere Name, Bild und ID und könne nur eine Zutat auf einmal. Das klang plausibel, stimmte aber nicht: Beim genaueren Nachtesten kam pro Zutat immer nur ein Treffer zurück. Seitdem verlasse ich mich bei API-Aussagen nicht auf die Beschreibung, sondern rufe die URL selbst auf und schaue mir die Antwort an.
+
+**Blatt 6, geholfen:** Ich habe mir Fälle aufzählen lassen, die das Laden aus dem `localStorage` kaputt machen (kaputtes JSON, alte Version, falsche Typen, HTML in einer Zutat), und alle im Browser durchprobiert. Der Finder fällt jetzt jedes Mal auf die Standardwerte zurück.
+
+**Blatt 6, falsch gelegen:** Die KI hat die Zutatensuche mit `includes()` gebaut. Beim Testen fand „gin“ den alkoholfreien Shirley Temple, weil „gin“ in „Ginger Ale“ steckt. Jetzt wird auf ganze Wörter geprüft, auch im Mini-Server, wo der Fehler seit Blatt 5 drin war.
 
 ## Übungsblätter
 
@@ -171,3 +186,22 @@ Ein eigener Server ist nötig, sobald etwas geheim bleiben muss (ein API-Key, ei
    - Groß- und Kleinschreibung: `Logo.png` gegen `logo.png` ist unter Windows und macOS dasselbe, auf dem Server nicht. Prüfen: Dateinamen im Repo auf GitHub mit dem Pfad im HTML vergleichen.
    - Es wurde der falsche Stand ausgeliefert, zum Beispiel der Quellordner statt `dist/`, oder der Push ist noch nicht durch. Prüfen: Im Actions-Tab nachsehen, ob der letzte Lauf grün ist, und im Browser per Quelltext ansehen, ob die Dateinamen den Hash aus dem Build haben.
 3. *Datei, lokaler Server, Hosting?* Eine Datei öffnet der Browser direkt von der Festplatte (`file:///…`). Da läuft kein HTTP, und manches wie Module oder `fetch` auf lokale Dateien geht dann nicht. Ein lokaler Server (`npm run dev`, Live Server) liefert die Dateien per HTTP aus, aber nur auf dem eigenen Rechner unter `localhost`. Hosting ist ein Server im Internet, der immer läuft und unter einer öffentlichen Adresse für alle erreichbar ist, bei uns GitHub Pages.
+
+### Blatt 6 · Interaktiv und sicher
+
+- `app.js` und `finder.js` laufen als `type="module"` (wie `defer`), in der Konsole steht „app.js läuft“.
+- Das Suchformular lädt nicht neu: `preventDefault()`, Eingabe prüfen, Zutaten per `textContent` als Liste anzeigen.
+- An einem Zustand hängen Zutatenliste mit Zähler, Trefferliste mit Zähler und Filter. Nach dem Entfernen (×) passt alles zusammen. Bis die API kommt, sind es acht Beispiel-Cocktails.
+- Fehlersuche: [notizen/fehlersuche.md](notizen/fehlersuche.md), reparierte Seite in `notizen/fehlersuche/`.
+- KI-Log und Sicherheit: siehe oben.
+
+**Bonus, localStorage:** Zutaten und Filter werden gespeichert und beim Start gelesen. Damit alte oder kaputte Daten nichts zerschießen, hat der Eintrag eine Versionsnummer, `JSON.parse` steht im `try/catch` und jeder Wert wird geprüft. Was nicht passt, wird durch den Standard ersetzt.
+
+**Verständnisfragen**
+
+1. *`textContent` gegen `innerHTML`?* `textContent` setzt reinen Text, `innerHTML` wird als HTML gelesen. Steht in fremden Daten `<img src=x onerror=…>`, läuft der Code mit allen Rechten der Seite (XSS).
+2. *`event.preventDefault()` beim `submit`?* Verhindert das Absenden und den Reload. Ohne lädt die Seite neu, und alles, was JavaScript angezeigt hat, ist weg.
+3. *Warum `defer`?* Ohne läuft das Script im `head` sofort, bevor der `body` da ist, und `querySelector` gibt `null`. Mit `defer` läuft es erst, wenn das HTML fertig gelesen ist.
+4. *Frontend-Prüfung keine Sicherheit?* Den Knopf kann man in den DevTools wieder einblenden oder die Anfrage selbst mit `fetch` schicken. Ob jemand löschen darf, muss der Server bei jeder Anfrage prüfen.
+5. *XSS und SQL-Injection?* Bei beiden werden Daten als Befehl ausgeführt. Schutz: Daten und Befehle trennen, also `textContent` und SQL-Platzhalter.
+6. *Vorfälle Oktober 2026?* Hochschulservicezentrum BW: Schadsoftware, viele Hochschulen inkl. DHBW offline, wahrscheinlich Daten abgeflossen. Schutz: 2FA und schnelle Updates. LiteLLM 1.107.0: Release über gestohlene GitHub-Tokens, die Version hat Keys geklaut. Schutz: Tokens mit minimalen Rechten und Ablaufdatum.
