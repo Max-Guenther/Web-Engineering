@@ -1,20 +1,12 @@
 // Zutatensuche im Finder: ein Zustand, eine Zeichenfunktion.
 // Ereignisse ändern nur den Zustand, den DOM baut ausschließlich zeichne().
 
-// Beispieldaten, bis die Cocktails aus TheCocktailDB geladen werden
-const COCKTAILS = [
-  { name: "Margarita", alkoholisch: true, zutaten: ["Tequila", "Triple Sec", "Lime Juice", "Salt"] },
-  { name: "Mojito", alkoholisch: true, zutaten: ["Light Rum", "Lime", "Sugar", "Mint", "Soda Water"] },
-  { name: "Gin Tonic", alkoholisch: true, zutaten: ["Gin", "Tonic Water", "Lime"] },
-  { name: "Daiquiri", alkoholisch: true, zutaten: ["Light Rum", "Lime Juice", "Powdered Sugar"] },
-  { name: "Cuba Libre", alkoholisch: true, zutaten: ["Light Rum", "Lime", "Coca-Cola"] },
-  { name: "Moscow Mule", alkoholisch: true, zutaten: ["Vodka", "Lime Juice", "Ginger Ale"] },
-  { name: "Virgin Mojito", alkoholisch: false, zutaten: ["Lime", "Sugar", "Mint", "Soda Water"] },
-  { name: "Shirley Temple", alkoholisch: false, zutaten: ["Ginger Ale", "Grenadine", "Maraschino Cherry"] },
-];
+import { ladeCocktails } from "./daten.js";
 
 const MAX_ZEICHEN = 100;
 const MAX_ZUTATEN_LISTE = 10;
+// Bei "lime" passen über 100 Cocktails, so viele Karten will niemand durchscrollen
+const MAX_TREFFER = 30;
 // Gleiche Regel wie das pattern im HTML, damit Browser und JavaScript dasselbe prüfen
 const ERLAUBT = /^[A-Za-zÄÖÜäöüß ,\-]+$/;
 const SPEICHER_SCHLUESSEL = "cocktail-finder";
@@ -32,7 +24,8 @@ const trefferListe = document.querySelector("#treffer-liste");
 
 const STANDARD = { zutaten: [], alkohol: "alle", maxZutaten: 15, sortierung: "name" };
 
-let zustand = { ...STANDARD, meldung: "" };
+// status: "laedt" | "fertig" | "fehler". cocktails kommt aus der API und wird nicht gespeichert.
+let zustand = { ...STANDARD, meldung: "", status: "laedt", cocktails: [] };
 
 function setze(teil) {
   zustand = { ...zustand, ...teil };
@@ -54,18 +47,40 @@ function zeichne() {
   zutatenZaehler.textContent = anzahl === 1 ? "1 Zutat" : `${anzahl} Zutaten`;
   zutatenListe.replaceChildren(...zustand.zutaten.map(zutatEintrag));
 
+  trefferListe.replaceChildren();
+
+  // Die vier Fälle aus Blatt 7: lädt, Fehler, nichts gefunden, Daten da
+  if (zustand.status === "laedt") {
+    trefferZaehler.textContent = "Lade Cocktails …";
+    return;
+  }
+  if (zustand.status === "fehler") {
+    trefferZaehler.textContent =
+      "Die Cocktail-Datenbank ist gerade nicht erreichbar. Prüf deine Internetverbindung und versuch es noch einmal.";
+    const nochmal = document.createElement("button");
+    nochmal.type = "button";
+    nochmal.textContent = "Erneut versuchen";
+    nochmal.addEventListener("click", starteLaden);
+    const li = document.createElement("li");
+    li.append(nochmal);
+    trefferListe.append(li);
+    return;
+  }
   if (anzahl === 0) {
-    trefferZaehler.textContent = "Noch keine Suche. Gib oben deine Zutaten ein.";
-    trefferListe.replaceChildren();
+    trefferZaehler.textContent = `Noch keine Suche. Gib oben deine Zutaten ein, ${zustand.cocktails.length} Cocktails warten.`;
     return;
   }
 
   const treffer = suche();
+  if (treffer.length === 0) {
+    trefferZaehler.textContent = "Kein Cocktail passt. Entferne eine Zutat oder lockere die Filter.";
+    return;
+  }
   trefferZaehler.textContent =
-    treffer.length === 0
-      ? "Kein Cocktail passt. Entferne eine Zutat oder lockere die Filter."
-      : `${treffer.length} von ${COCKTAILS.length} Cocktails passen`;
-  trefferListe.replaceChildren(...treffer.map(cocktailEintrag));
+    treffer.length > MAX_TREFFER
+      ? `${treffer.length} Cocktails passen, hier die ersten ${MAX_TREFFER}. Mit einer weiteren Zutat wird die Liste kürzer.`
+      : `${treffer.length} von ${zustand.cocktails.length} Cocktails passen`;
+  trefferListe.append(...treffer.slice(0, MAX_TREFFER).map(cocktailEintrag));
 }
 
 function zutatEintrag(zutat) {
@@ -87,27 +102,51 @@ function zutatEintrag(zutat) {
 function cocktailEintrag(cocktail) {
   const li = document.createElement("li");
 
+  const bild = document.createElement("img");
+  // /preview ist die kleine Version des Bildes (100 px), reicht für die Liste
+  bild.src = `${cocktail.bild}/preview`;
+  bild.alt = "";
+  bild.width = 64;
+  bild.height = 64;
+  bild.loading = "lazy";
+
   const name = document.createElement("h3");
   name.textContent = cocktail.name;
 
-  const details = document.createElement("p");
-  details.textContent = `${cocktail.alkoholisch ? "mit Alkohol" : "alkoholfrei"} · ${cocktail.zutaten.join(", ")}`;
+  const info = document.createElement("p");
+  info.textContent = `${cocktail.alkoholisch ? "mit Alkohol" : "alkoholfrei"} · ${cocktail.kategorie} · ${cocktail.zutaten.length} Zutaten`;
 
-  li.append(name, details);
+  // details/summary klappt das Rezept ohne eigenes JavaScript auf und zu, auch per Tastatur
+  const rezept = document.createElement("details");
+  const titel = document.createElement("summary");
+  titel.textContent = "Rezept";
+  const zutaten = document.createElement("ul");
+  for (const z of cocktail.zutaten) {
+    const eintrag = document.createElement("li");
+    eintrag.textContent = z.menge ? `${z.menge} ${z.name}` : z.name;
+    zutaten.append(eintrag);
+  }
+  const anleitung = document.createElement("p");
+  anleitung.textContent = `${cocktail.anleitung} (Glas: ${cocktail.glas})`;
+  rezept.append(titel, zutaten, anleitung);
+
+  const text = document.createElement("div");
+  text.append(name, info, rezept);
+  li.append(bild, text);
   return li;
 }
 
 // ---- Suche ----
 
 function suche() {
-  return COCKTAILS.filter((c) => {
+  return zustand.cocktails.filter((c) => {
     if (zustand.alkohol === "alkoholisch" && !c.alkoholisch) return false;
     if (zustand.alkohol === "alkoholfrei" && c.alkoholisch) return false;
     if (c.zutaten.length > zustand.maxZutaten) return false;
     // Jede gesuchte Zutat muss als ganzes Wort vorkommen: "lime" findet "Lime Juice",
     // aber "gin" nicht "Ginger Ale". Die Leerzeichen außen sorgen für die Wortgrenzen.
     return zustand.zutaten.every((gesucht) =>
-      c.zutaten.some((z) => ` ${z.toLowerCase()} `.includes(` ${gesucht.toLowerCase()} `))
+      c.zutaten.some((z) => ` ${z.name.toLowerCase()} `.includes(` ${gesucht.toLowerCase()} `))
     );
   }).sort((a, b) =>
     zustand.sortierung === "zutaten"
@@ -155,7 +194,8 @@ function fuegeHinzu(text) {
 // ---- Merken über den Reload (Bonus) ----
 
 function speichere() {
-  const { meldung, ...daten } = zustand;
+  // Nur die Eingaben merken, die Cocktails selbst speichert daten.js
+  const { meldung, status, cocktails, ...daten } = zustand;
   try {
     localStorage.setItem(SPEICHER_SCHLUESSEL, JSON.stringify({ version: SPEICHER_VERSION, ...daten }));
   } catch {
@@ -214,7 +254,18 @@ sortierFeld.addEventListener("change", () => setze({ sortierung: sortierFeld.val
 
 // ---- Start ----
 
-zustand = { ...lade(), meldung: "" };
+async function starteLaden() {
+  setze({ status: "laedt" });
+  try {
+    setze({ status: "fertig", cocktails: await ladeCocktails() });
+  } catch (fehler) {
+    // Details nur für uns in der Konsole, der Nutzer bekommt den Satz aus zeichne()
+    console.error("Laden fehlgeschlagen:", fehler);
+    setze({ status: "fehler" });
+  }
+}
+
+zustand = { ...zustand, ...lade() };
 
 // Über einen Link wie finder.html?zutaten=gin (z. B. aus der Google-Suche) wird die Zutat übernommen.
 // Danach wird die Adresse aufgeräumt, damit ein Reload sie nicht noch einmal hinzufügt.
@@ -222,6 +273,5 @@ const ausUrl = new URLSearchParams(location.search).get("zutaten");
 if (ausUrl !== null) {
   history.replaceState(null, "", location.pathname);
   fuegeHinzu(ausUrl);
-} else {
-  zeichne();
 }
+starteLaden();

@@ -8,6 +8,7 @@
   <link rel="icon" href="favicon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="style.css">
   <script type="module" src="app.js"></script>
+  <script type="module" src="tag.js"></script>
   <!-- Strukturierte Daten nach schema.org, damit Suchmaschinen die Seite als Website mit Suchfunktion erkennen -->
   <script type="application/ld+json">
   {
@@ -65,17 +66,13 @@
 
     <section aria-labelledby="tages-titel">
       <h2 id="tages-titel">Cocktail des Tages</h2>
-      <!-- Platzhalter: Später kommt der Cocktail aus der API und wird aus dem Datum berechnet -->
       <article class="relative rounded-xl bg-(--bg) p-4">
         <span class="absolute top-4 right-4 rounded-xl bg-(--akzent) px-2.5 py-0.5 text-sm/normal font-bold text-(--bg)">Heute</span>
-        <h3 class="pr-18">Margarita</h3>
-        <p>Klassiker aus Mexiko, alkoholisch, serviert im Cocktailglas.</p>
-        <ul>
-          <li>3,5 cl Tequila</li>
-          <li>1,5 cl Triple Sec</li>
-          <li>3 cl Limettensaft</li>
-          <li>Salz für den Glasrand</li>
-        </ul>
+        <h3 id="tag-name" class="pr-18">Cocktail des Tages</h3>
+        <img id="tag-bild" class="mb-4 block h-auto w-full max-w-60 rounded-xl" width="240" height="240" alt="" hidden>
+        <p id="tag-info">Lade den Cocktail des Tages …</p>
+        <ul id="tag-zutaten"></ul>
+        <p id="tag-anleitung"></p>
         <p class="mb-0">Jeden Tag steht hier ein anderer Cocktail, für alle Besucher derselbe.</p>
       </article>
     </section>

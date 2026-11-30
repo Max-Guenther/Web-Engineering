@@ -255,6 +255,9 @@ button {
 .treffer-liste { flex-direction: column; }
 
 .treffer-liste li {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--abstand);
   padding: calc(var(--abstand) / 2) var(--abstand);
   border-radius: calc(var(--radius) / 2);
   background: var(--bg);
@@ -262,6 +265,24 @@ button {
 
 .treffer-liste h3,
 .treffer-liste p { margin: 0; }
+
+.treffer-liste img {
+  flex-shrink: 0;
+  border-radius: calc(var(--radius) / 2);
+}
+
+/* Die Zutaten im aufgeklappten Rezept sind normale Aufzählungen, keine Karten */
+.treffer-liste details li {
+  display: list-item;
+  padding: 0;
+  background: none;
+}
+
+.treffer-liste summary {
+  cursor: pointer;
+  color: var(--akzent);
+  font-weight: 600;
+}
 
 /* Footer als fester Balken unten */
 footer {

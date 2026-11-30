@@ -9,9 +9,11 @@ Der Cocktail-Finder zeigt dir, welche Cocktails du mit den Zutaten mixen kannst,
 
 ## Was die App kann
 
-- Cocktails nach Zutaten finden, die man zu Hause hat (auch mehrere gleichzeitig)
+- Cocktails nach Zutaten finden, die man zu Hause hat (auch mehrere gleichzeitig), aus allen 441 Cocktails von TheCocktailDB
+- Zu jedem Treffer Bild und aufklappbares Rezept
 - Filtern nach alkoholisch/alkoholfrei und höchstens x Zutaten, sortieren nach Name oder Anzahl der Zutaten
 - Cocktail des Tages auf der Startseite, für alle Besucher am selben Tag derselbe
+- Merkt sich Zutaten und Filter über den Reload
 - Läuft auf dem Handy wie am Desktop und hat einen Dark Mode
 
 ## Warum diese Idee
@@ -28,6 +30,13 @@ Fünf Ideen standen zur Auswahl, genommen haben wir den Cocktail-Finder: Die Zut
 [TheCocktailDB](https://www.thecocktaildb.com/api.php) mit dem öffentlichen Test-Key `1`.
 
 Der Zutaten-Filter (`filter.php?i=`) liefert mit dem Test-Key nur einen Treffer. Deshalb lädt die App alle Cocktails über `search.php?f=a` bis `z` und `0` bis `9` (rund 440 Stück mit allen Zutaten) und filtert sie im Browser. Genutzt werden vor allem `strDrink`, `strDrinkThumb`, `strAlcoholic`, `strCategory`, `strIngredient1–15`, `strMeasure1–15` und `strInstructionsDE`.
+
+Vor dem Einbauen geprüft (mit `curl` und im Browser):
+
+1. **Key:** Ja, aber der Test-Key `1` ist öffentlich und für Entwicklung und Lernprojekte gedacht. Nur wer eine App im App Store veröffentlicht, braucht den Premium-Key. Geheim ist hier also nichts.
+2. **Anfragen pro Stunde:** Die Doku nennt kein festes Limit. Wir brauchen 36 Anfragen pro Besucher und Tag, danach kommt alles aus dem Cache.
+3. **CORS:** Erlaubt, die Antwort hat `access-control-allow-origin: *`.
+4. **Die drei wichtigsten Felder:** `strDrink` (Name), `strIngredient1–15` (zum Suchen) und `strAlcoholic` (für den Filter).
 
 ## Lokal starten
 
@@ -48,6 +57,8 @@ Online geht die Seite automatisch: Bei jedem Push auf `main` baut eine GitHub Ac
 - **Mehrere HTML-Seiten statt Single-Page:** Start, Finder und Über haben unterschiedliche Aufgaben, und jede Seite bekommt so einen eigenen Titel und eine eigene URL.
 - **Formular mit JavaScript:** `finder.js` fängt das Absenden ab, prüft selbst und zeigt die Treffer ohne Reload. Ohne JavaScript bleibt es ein normales `GET`-Formular, und `finder.html?zutaten=gin` (wie in der `SearchAction`) funktioniert auch als Link.
 - **Ein Zustand, eine Zeichenfunktion:** Alles, was der Finder anzeigt, steht in `zustand`. Jede Aktion geht über `setze()`, das speichert und `zeichne()` aufruft. Nur `zeichne()` ändert den DOM.
+- **Daten laden (`daten.js`):** 36 Anfragen gleichzeitig mit `Promise.all`, jede prüft `res.ok`. Die Antwort wird auf die Felder reduziert, die wir brauchen, und einen Tag lang im `localStorage` gehalten. Finder und Startseite teilen sich die Datei.
+- **Cocktail des Tages (`tag.js`):** Tage seit 1970 modulo Anzahl der Cocktails. Dadurch sieht jeder am selben Tag denselben Cocktail, ohne Server.
 - **Suche im Browser statt per API:** `filter.php?i=` liefert mit dem Test-Key nur einen Treffer, also laden wir alle Cocktails und filtern selbst (siehe Datenquelle).
 - **`robots.txt`, `sitemap.xml`, `llms.txt` und JSON-LD:** Damit Suchmaschinen und KI-Crawler wissen, welche Seiten es gibt und worum es geht.
 
@@ -72,6 +83,8 @@ Online geht die Seite automatisch: Bei jedem Push auf `main` baut eine GitHub Ac
 | Claude | Blatt 4: Gramatik und Rechtschreibungsprüfung, Fehler mit Node 18 erklären lassen |
 | Claude | Blatt 5: 404er der Live-Seite erklären lassen, GitHub Action fürs Deployment erklären lassen |
 | Claude | Blatt 6: Eingaben mit kaputten Werten durchtesten lassen, Sicherheits-Check nach der Checkliste |
+| Claude | Blatt 7: Fehlerfall und Cache im Browser durchgetestet |
+| Claude | Blatt 8: Spec gegenlesen lassen, Diff mit der Review-Checkliste durchgegangen |
 
 
 **Ein Fall, in dem KI geholfen hat:** Bevor ich mich auf den Cocktail-Finder festgelegt habe, habe ich die API gründlich testen lassen. Dabei kam heraus, dass `filter.php?i=Gin` mit dem Test-Key immer nur einen einzigen Cocktail liefert. Daraufhin habe ich das Konzept umgestellt: Alle Cocktails werden über `search.php?f=` geladen und im Browser gefiltert. Dadurch geht jetzt sogar die Suche nach mehreren Zutaten.
@@ -205,3 +218,56 @@ Ein eigener Server ist nötig, sobald etwas geheim bleiben muss (ein API-Key, ei
 4. *Frontend-Prüfung keine Sicherheit?* Den Knopf kann man in den DevTools wieder einblenden oder die Anfrage selbst mit `fetch` schicken. Ob jemand löschen darf, muss der Server bei jeder Anfrage prüfen.
 5. *XSS und SQL-Injection?* Bei beiden werden Daten als Befehl ausgeführt. Schutz: Daten und Befehle trennen, also `textContent` und SQL-Platzhalter.
 6. *Vorfälle Oktober 2026?* Hochschulservicezentrum BW: Schadsoftware, viele Hochschulen inkl. DHBW offline, wahrscheinlich Daten abgeflossen. Schutz: 2FA und schnelle Updates. LiteLLM 1.107.0: Release über gestohlene GitHub-Tokens, die Version hat Keys geklaut. Schutz: Tokens mit minimalen Rechten und Ablaufdatum.
+
+### Blatt 7 · Echte Daten
+
+- Die vier Fragen zur API stehen unter „Datenquelle“.
+- `daten.js` holt die Daten mit `async`/`await`, prüft `res.ok` und wirft sonst einen Fehler, `finder.js` fängt ihn mit `try`/`catch`.
+- Alle vier Fälle sind sichtbar, im Finder wie auf der Startseite:
+
+| Fall | Was man sieht | Vorführen |
+| --- | --- | --- |
+| lädt | „Lade Cocktails …“ | DevTools → Application → `cocktail-finder-daten` löschen, Network auf „Slow 3G“ |
+| Daten da | Trefferliste mit Bild und Rezept | z. B. `lemon juice, grenadine` |
+| nichts gefunden | „Kein Cocktail passt. Entferne eine Zutat …“ | z. B. `Blabla` |
+| Fehler | „Die Cocktail-Datenbank ist gerade nicht erreichbar …“ und „Erneut versuchen“ | Cache löschen, Network auf „Offline“ |
+
+Mit einem absichtlich falschen Pfad (`gibtsnicht.php`) kommt 404 und dieselbe Fehlermeldung, die Details stehen nur in der Konsole.
+
+**Bibliothek: Chart.js** (Stand 30.11.2026): 16,7 Mio. Downloads pro Woche, Version 4.6.2 vom 23.11.2026, 207 kB (71 kB gzip) laut bundlephobia, MIT-Lizenz. **Nein, brauchen wir nicht.** Gepflegt und verbreitet ist sie, aber wir haben keine Zahlen, die man sinnvoll als Diagramm zeigen könnte, und 71 kB wären mehr als zehnmal so viel wie unser ganzes JavaScript.
+
+**Bonus, Caching:** Die Cocktails liegen einen Tag lang im `localStorage`. Vorher: 36 Anfragen bei jedem Seitenaufruf, also auch beim Wechsel zwischen Start und Finder. Nachher: 36 beim ersten Besuch, danach 0 bis zum nächsten Tag. Im Network-Tab nachgezählt.
+
+**Verständnisfragen**
+
+1. *Warum wirft `fetch` bei 404 keinen Fehler?* Für `fetch` ist die Anfrage gelungen, sobald eine Antwort vom Server kommt, egal mit welchem Status. Fehler gibt es nur, wenn gar keine Antwort kommt (offline, CORS). Deshalb prüfen wir `res.ok` und werfen selbst einen Fehler.
+2. *CORS in drei Sätzen?* Der Browser blockiert, wenn eine Seite per JavaScript Daten von einer anderen Domain lesen will, die das nicht erlaubt. Das schützt die Nutzer, damit eine fremde Seite nicht mit ihren Cookies z. B. ihr Mailpostfach ausliest. Helfen kann nur der Server mit `Access-Control-Allow-Origin` oder ein eigener Server dazwischen.
+3. *Was heißt asynchron?* Die Anfrage läuft im Hintergrund, und der Code macht weiter, bis die Antwort da ist. Wäre `fetch` synchron, würde die ganze Seite einfrieren, bis alle 36 Antworten da sind, man könnte nicht scrollen, tippen oder klicken.
+
+### Blatt 8 · Feinschliff und Abgabe
+
+- Spec: [specs/api-anbindung.md](specs/api-anbindung.md), das Feature ist die Anbindung an die echte API.
+- Regeln für die KI: [AGENTS.md](AGENTS.md), mit den Korrekturen, die wir wirklich machen mussten.
+- Review: Den Diff haben wir mit der Checkliste aus `t8-review-checkliste` durchgesehen. Rausgeflogen sind dabei die Beispieldaten in `finder.js` und der Hinweis darauf in `finder.html`.
+
+**Mindestanforderungen**
+
+- [x] Mehrere Seiten mit Navigation: Start, Finder, Über
+- [x] Semantisches HTML, Formular mit Validierung: Finder, Prüfung in `finder.js`
+- [x] Responsive, drei wiederverwendete Komponenten: Navigation, Abschnittskarten, Footer (siehe Blatt 4)
+- [x] JavaScript ohne Reload: Finder (Blatt 6)
+- [x] Daten aus einer öffentlichen API, Fehlerfall sichtbar: TheCocktailDB (Blatt 7)
+- [x] Deployed: <https://max-guenther.github.io/Web-Engineering/>
+- [x] README mit KI-Log
+
+**Bonus:** Sauberer Vite-Build mit Deployment-Action (`.github/workflows/deploy.yml`, siehe Blatt 5) und der eigene Node-Server in `server/`.
+
+**Plan B ohne WLAN:**
+
+![Finder mit der Suche nach lemon juice und grenadine](docs/finder.png)
+
+**Verständnisfragen**
+
+1. *Wo steht der Zustand, wer darf ihn ändern?* In `finder.js` im Objekt `zustand`. Ändern darf ihn nur `setze()`, das danach speichert und `zeichne()` aufruft.
+2. *Warum diese API, was, wenn sie ausfällt?* Kostenlos, ohne geheimen Key, CORS erlaubt und mit deutschen Anleitungen. Fällt sie aus, zeigt die Seite eine Meldung mit „Erneut versuchen“, und wer schon da war, hat die Daten noch einen Tag im Cache.
+3. *Als Nächstes, und was anders?* Als Nächstes Favoriten und deutsche Zutatennamen. Anders: früher mit npm und Vite anfangen und Suchen gleich mit mehreren Beispielen testen, statt nur mit einem.
